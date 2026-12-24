@@ -113,7 +113,7 @@ object WordStore {
                 val word = item.optString("word")
                 val meaning = item.optString("meaning")
                 if (id.isNotBlank() && word.isNotBlank() && meaning.isNotBlank()) {
-                    result.add(VocabWord(id, word, meaning, item.optString("level", WordLevels.levelFor(word)), item.optString("example"), item.optString("pronunciation"))
+                    result.add(VocabWord(id, word, meaning, item.optString("level", WordLevels.levelFor(word)), item.optString("example"), item.optString("pronunciation")))
                 }
             }
         } catch (_: Exception) { }
