@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">WordWake</string>
+    <string name="widget_description">Her ekran açıldığında yeni bir İngilizce kelime gösterir.</string>
+</resources>
