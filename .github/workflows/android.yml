@@ -1,3 +1,4 @@
+
 name: Build WordWake APK
 
 on:
@@ -10,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build WordWake Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -29,7 +30,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Fix Android source folder
         shell: bash
         run: |
           set -euo pipefail
@@ -39,14 +40,32 @@ jobs:
           elif [[ -f WordWake/settings.gradle ]]; then
             PROJECT_DIR="WordWake"
           else
-            echo "settings.gradle not found!" >&2
+            echo "ERROR: settings.gradle not found"
+            find . -maxdepth 3 -name settings.gradle
             exit 1
           fi
 
           cd "$PROJECT_DIR"
 
-          if [[ -d app/scr && ! -e app/src ]]; then
-            mv app/scr app/src
+          if [[ -d app/scr ]]; then
+            mkdir -p app/src
+            cp -a app/scr/. app/src/
+          fi
+
+          echo "Checking Android files..."
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/res/drawable/ic_wordwake.xml
+          test -f app/src/main/res/xml/word_widget_info.xml
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -f settings.gradle ]]; then
+            cd .
+          elif [[ -f WordWake/settings.gradle ]]; then
+            cd WordWake
           fi
 
           gradle --no-daemon :app:assembleDebug
