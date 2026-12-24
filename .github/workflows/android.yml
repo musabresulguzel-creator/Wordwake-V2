@@ -34,7 +34,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
+if [[ -d app/scr && ! -e app/src ]]; then
+  mv app/scr app/src
+fi
           if [[ -f "settings.gradle" ]]; then
             PROJECT_DIR="."
           elif [[ -f "WordWake/settings.gradle" ]]; then
