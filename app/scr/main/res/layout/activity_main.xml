@@ -1,3 +1,4 @@
+
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -82,6 +83,7 @@
                 android:layout_marginTop="8dp"
                 android:textColor="#C9C4FF"
                 android:textSize="15sp" />
+
             <TextView
                 android:id="@+id/currentExample"
                 android:layout_width="match_parent"
@@ -112,6 +114,25 @@
                 android:backgroundTint="#FFFFFF" />
         </LinearLayout>
 
+        <Button
+            android:id="@+id/connectionTestButton"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="18dp"
+            android:text="İnternet bağlantısını test et"
+            android:textAllCaps="false" />
+
+        <TextView
+            android:id="@+id/connectionTestResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:padding="14dp"
+            android:background="@drawable/bg_history_item"
+            android:text="Bağlantı testi henüz yapılmadı."
+            android:textColor="#4E4B65"
+            android:textSize="13sp" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -125,7 +146,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp">
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
                 <Button android:id="@+id/filterAll" android:layout_width="wrap_content" android:layout_height="48dp" android:text="All" android:textAllCaps="false" />
                 <Button android:id="@+id/filterA1" android:layout_width="wrap_content" android:layout_height="48dp" android:text="A1" android:textAllCaps="false" />
                 <Button android:id="@+id/filterA2" android:layout_width="wrap_content" android:layout_height="48dp" android:text="A2" android:textAllCaps="false" />
@@ -160,6 +186,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical">
+
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -167,6 +194,7 @@
                     android:textColor="#292744"
                     android:textSize="15sp"
                     android:textStyle="bold" />
+
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -175,6 +203,7 @@
                     android:textColor="#77758B"
                     android:textSize="12sp" />
             </LinearLayout>
+
             <Switch
                 android:id="@+id/trackingSwitch"
                 android:layout_width="wrap_content"
