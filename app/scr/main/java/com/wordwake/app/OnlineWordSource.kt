@@ -234,7 +234,7 @@ object OnlineWordSource {
                             val word = obj.optString("word", "").trim()
 
                             if (
-                                word.matches(Regex("[A-Za-z][A-Za-z'-]{2,24}") ) &&
+                                word.matches(Regex("[A-Za-z][A-Za-z'-]{2,24}")) &&
                                 word.lowercase(Locale.ROOT) !in existing &&
                                 word.lowercase(Locale.ROOT) !in blockedVocabulary
                             ) {
@@ -398,19 +398,25 @@ object OnlineWordSource {
         )
 
         val normalizedWord = word.lowercase(Locale.ROOT)
-        val cacheKey = normalizedWord + "_" + definition.hashCode()
+        val cacheKey = normalizedWord
+        val legacyCacheKey = normalizedWord + "_" + definition.hashCode()
 
+        // Önce yeni kelime bazlı önbelleğe bak.
         val savedTranslation = cache.getString(cacheKey, null)
+            ?: cache.getString(legacyCacheKey, null)
 
         if (!savedTranslation.isNullOrBlank()) {
+            cache.edit().putString(cacheKey, savedTranslation).apply()
             return savedTranslation
         }
 
         synchronized(translationLock) {
 
             val cachedAgain = cache.getString(cacheKey, null)
+                ?: cache.getString(legacyCacheKey, null)
 
             if (!cachedAgain.isNullOrBlank()) {
+                cache.edit().putString(cacheKey, cachedAgain).apply()
                 return cachedAgain
             }
 
