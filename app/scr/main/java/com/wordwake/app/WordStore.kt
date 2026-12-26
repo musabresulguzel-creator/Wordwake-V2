@@ -1,3 +1,4 @@
+
 package com.wordwake.app
 
 import android.content.Context
@@ -36,7 +37,8 @@ object WordStore {
         prefs(context).edit().putBoolean(KEY_NOTIFICATION_ASKED, true).apply()
     }
 
-    fun seenCount(context: Context): Int = prefs(context).getStringSet(KEY_SEEN, emptySet())?.size ?: 0
+    fun seenCount(context: Context): Int =
+        prefs(context).getStringSet(KEY_SEEN, emptySet())?.size ?: 0
 
     private fun baseWords(context: Context): List<VocabWord> {
         cachedBaseWords?.let { return it }
@@ -61,19 +63,68 @@ object WordStore {
         }
     }
 
-    fun allWords(context: Context): List<VocabWord> = baseWords(context) + readOnlineWords(context)
+    private fun hasMeaning(value: String): Boolean =
+        value.isNotBlank() &&
+            !value.startsWith("Çevrimdışı Türkçe anlam kaydı yok")
 
-    fun selectedLevel(context: Context): String = prefs(context).getString(KEY_LEVEL_FILTER, "All") ?: "All"
+    private fun withSavedDetails(context: Context, word: VocabWord): VocabWord {
+        val raw = prefs(context).getString("details_${word.id}", null)
+            ?: return word
+        return try {
+            val obj = JSONObject(raw)
+            word.copy(
+                meaning = obj.optString("meaning").ifBlank { word.meaning },
+                example = obj.optString("example").ifBlank { word.example },
+                pronunciation = obj.optString("ipa").ifBlank { word.pronunciation }
+            )
+        } catch (_: Exception) {
+            word
+        }
+    }
+
+    fun allWords(context: Context): List<VocabWord> =
+        (baseWords(context) + readOnlineWords(context)).map {
+            withSavedDetails(context, it)
+        }
+
+    fun saveWordDetails(
+        context: Context,
+        word: VocabWord,
+        example: String,
+        ipa: String,
+        meaning: String
+    ) {
+        synchronized(lock) {
+            val p = prefs(context)
+            val key = "details_${word.id}"
+            val obj = try {
+                JSONObject(p.getString(key, "{}") ?: "{}")
+            } catch (_: Exception) {
+                JSONObject()
+            }
+            if (example.isNotBlank()) obj.put("example", example)
+            if (ipa.isNotBlank()) obj.put("ipa", ipa)
+            if (hasMeaning(meaning)) obj.put("meaning", meaning)
+            p.edit().putString(key, obj.toString()).apply()
+        }
+        WordWidgetProvider.updateAll(context.applicationContext)
+    }
+
+    fun selectedLevel(context: Context): String =
+        prefs(context).getString(KEY_LEVEL_FILTER, "All") ?: "All"
 
     fun setSelectedLevel(context: Context, level: String) {
         prefs(context).edit().putString(KEY_LEVEL_FILTER, level).apply()
     }
 
-    fun remainingCount(context: Context): Int = remainingCount(context, selectedLevel(context))
+    fun remainingCount(context: Context): Int =
+        remainingCount(context, selectedLevel(context))
 
     fun remainingCount(context: Context, level: String): Int {
         val seen = prefs(context).getStringSet(KEY_SEEN, emptySet()) ?: emptySet()
-        return allWords(context).filter { level == "All" || it.level == level }.count { it.id !in seen }
+        return allWords(context).count {
+            (level == "All" || it.level == level) && it.id !in seen
+        }
     }
 
     private fun getWordById(context: Context, id: String?): VocabWord? {
@@ -113,38 +164,41 @@ object WordStore {
                 val word = item.optString("word")
                 val meaning = item.optString("meaning")
                 if (id.isNotBlank() && word.isNotBlank() && meaning.isNotBlank()) {
-                    result.add(VocabWord(id, word, meaning, item.optString("level", WordLevels.levelFor(word)), item.optString("example"), item.optString("pronunciation")))
+                    result.add(VocabWord(
+                        id, word, meaning,
+                        item.optString("level", WordLevels.levelFor(word)),
+                        item.optString("example"),
+                        item.optString("pronunciation")
+                    ))
                 }
             }
         } catch (_: Exception) { }
         return result
     }
 
-    fun currentWord(context: Context): VocabWord? = getWordById(context, prefs(context).getString(KEY_CURRENT, null))
+    fun currentWord(context: Context): VocabWord? =
+        getWordById(context, prefs(context).getString(KEY_CURRENT, null))
 
-    /** Sets the first word only when there is no current word yet. */
     fun ensureCurrentWord(context: Context): VocabWord? {
         synchronized(lock) {
-            currentWord(context)?.takeIf { selectedLevel(context) == "All" || it.level == selectedLevel(context) }?.let { return it }
-            // Keep cycling through the selected level after its unseen words are exhausted.
+            currentWord(context)?.takeIf {
+                selectedLevel(context) == "All" || it.level == selectedLevel(context)
+            }?.let { return it }
             return nextWordLocked(context)
         }
     }
 
-    /** Selects one unseen word and permanently adds it to the local history. */
-    fun nextWord(context: Context): VocabWord? {
-        synchronized(lock) { return nextWordLocked(context, selectedLevel(context)) }
-    }
+    fun nextWord(context: Context): VocabWord? =
+        synchronized(lock) { nextWordLocked(context, selectedLevel(context)) }
 
-    fun nextWord(context: Context, level: String): VocabWord? {
-        synchronized(lock) { return nextWordLocked(context, level) }
-    }
+    fun nextWord(context: Context, level: String): VocabWord? =
+        synchronized(lock) { nextWordLocked(context, level) }
 
     private fun nextWordLocked(context: Context, level: String = selectedLevel(context)): VocabWord? {
         val p = prefs(context)
         val seen = (p.getStringSet(KEY_SEEN, emptySet()) ?: emptySet()).toMutableSet()
-        val unseen = allWords(context).filter { level == "All" || it.level == level }.filterNot { seen.contains(it.id) }
         val pool = allWords(context).filter { level == "All" || it.level == level }
+        val unseen = pool.filterNot { it.id in seen }
         val candidates = if (unseen.isNotEmpty()) unseen else {
             val current = p.getString(KEY_CURRENT, null)
             pool.filter { it.id != current }.ifEmpty { pool }
@@ -156,7 +210,6 @@ object WordStore {
         val chosen = candidates.random()
         val timestamp = System.currentTimeMillis()
         seen.add(chosen.id)
-
         val history = try {
             JSONArray(p.getString(KEY_HISTORY, "[]"))
         } catch (_: Exception) {
@@ -171,7 +224,6 @@ object WordStore {
             put("id", chosen.id)
             put("time", timestamp)
         })
-
         p.edit()
             .putStringSet(KEY_SEEN, seen)
             .putString(KEY_CURRENT, chosen.id)
@@ -190,9 +242,7 @@ object WordStore {
                 val word = getWordById(context, item.optString("id")) ?: continue
                 result.add(word to item.optLong("time"))
             }
-        } catch (_: Exception) {
-            // A damaged history entry should not prevent the app from opening.
-        }
+        } catch (_: Exception) { }
         return result.reversed()
     }
 
