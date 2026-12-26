@@ -1,4 +1,3 @@
-
 package com.wordwake.app
 
 import android.content.Context
@@ -32,11 +31,6 @@ object OnlineWordSource {
         lastStatus = "Bağlantı hatası"
     }
 
-    private fun success(service: String) {
-        lastStatus = "$service bağlantısı başarılı"
-        lastError = "Son başarılı servis: $service"
-    }
-
     private val blockedVocabulary = setOf(
         "weapon", "weapons", "weaponry", "gun", "guns", "rifle", "pistol",
         "knife", "knives", "dagger", "sword", "ammo", "ammunition",
@@ -65,8 +59,7 @@ object OnlineWordSource {
 
             val tests = listOf(
                 "Datamuse" to "https://api.datamuse.com/words?ml=home&max=1",
-                "Dictionary" to "https://api.dictionaryapi.dev/api/v2/entries/en/hello",
-                "MyMemory" to "https://api.mymemory.translated.net/get?q=hello&langpair=en|tr"
+                "Dictionary" to "https://api.dictionaryapi.dev/api/v2/entries/en/hello"
             )
 
             for ((name, address) in tests) {
@@ -92,7 +85,6 @@ object OnlineWordSource {
         callback: (String, String, String) -> Unit
     ) {
         val app = context.applicationContext
-
         val prefs = app.getSharedPreferences(
             "wordwake_details",
             Context.MODE_PRIVATE
@@ -104,11 +96,20 @@ object OnlineWordSource {
         if (cached != null) {
             try {
                 val obj = JSONObject(cached)
-                val example = obj.optString("example").ifBlank { word.example }
-                val ipa = obj.optString("ipa").ifBlank { word.pronunciation }
-                val meaning = obj.optString("meaning").ifBlank { word.meaning }
+                val example = obj.optString("example")
+                    .ifBlank { word.example }
+                val ipa = obj.optString("ipa")
+                    .ifBlank { word.pronunciation }
+                val meaning = obj.optString("meaning")
+                    .ifBlank { word.meaning }
 
-                if (example.isNotBlank() && ipa.isNotBlank() && meaning.isNotBlank()) {
+                if (
+                    example.isNotBlank() &&
+                    ipa.isNotBlank() &&
+                    meaning.isNotBlank() &&
+                    !meaning.startsWith("Çevrimdışı Türkçe anlam kaydı yok")
+                ) {
+                    WordStore.saveWordDetails(app, word, example, ipa, meaning)
                     callback(example, ipa, meaning)
                     return
                 }
@@ -122,25 +123,25 @@ object OnlineWordSource {
 
             try {
                 val encoded = URLEncoder.encode(key, "UTF-8")
-
                 val entries = JSONArray(
                     request("https://api.dictionaryapi.dev/api/v2/entries/en/$encoded")
                 )
 
                 var definition = ""
+                var foundExample = false
 
                 for (i in 0 until entries.length()) {
                     val entry = entries.optJSONObject(i) ?: continue
 
-                    if (ipa.isBlank()) ipa = entry.optString("phonetic")
+                    if (ipa.isBlank()) {
+                        ipa = entry.optString("phonetic")
+                    }
 
                     val phonetics = entry.optJSONArray("phonetics")
-
                     if (ipa.isBlank() && phonetics != null) {
                         for (j in 0 until phonetics.length()) {
                             ipa = phonetics.optJSONObject(j)
                                 ?.optString("text").orEmpty()
-
                             if (ipa.isNotBlank()) break
                         }
                     }
@@ -153,10 +154,11 @@ object OnlineWordSource {
 
                         for (k in 0 until defs.length()) {
                             val item = defs.optJSONObject(k) ?: continue
+                            val candidate = item.optString("example").trim()
 
-                            if (example == word.example || example.isBlank()) {
-                                val candidate = item.optString("example").trim()
-                                if (candidate.isNotBlank()) example = candidate
+                            if (!foundExample && candidate.isNotBlank()) {
+                                example = candidate
+                                foundExample = true
                             }
 
                             if (definition.isBlank()) {
@@ -171,11 +173,17 @@ object OnlineWordSource {
                     meaning.startsWith("Çevrimdışı Türkçe anlam kaydı yok")
                 ) {
                     if (definition.isNotBlank()) {
-                        meaning = translate(app, key, definition).ifBlank { meaning }
+                        meaning = translate(app, key, definition)
+                            .ifBlank { meaning }
                     }
                 }
 
-                if (example.isNotBlank() || ipa.isNotBlank() || meaning.isNotBlank()) {
+                if (
+                    example.isNotBlank() &&
+                    ipa.isNotBlank() &&
+                    meaning.isNotBlank() &&
+                    !meaning.startsWith("Çevrimdışı Türkçe anlam kaydı yok")
+                ) {
                     prefs.edit().putString(
                         key,
                         JSONObject()
@@ -190,6 +198,7 @@ object OnlineWordSource {
                 report("Dictionary / Details", e)
             }
 
+            WordStore.saveWordDetails(app, word, example, ipa, meaning)
             callback(example, ipa, meaning)
         }
     }
@@ -220,23 +229,21 @@ object OnlineWordSource {
                 for (seed in seeds.shuffled().take(7)) {
                     try {
                         val q = URLEncoder.encode(seed, "UTF-8")
-
                         val json = request(
                             "https://api.datamuse.com/words?ml=$q&md=f&max=100"
                         )
-
-                        datamuseWorked = true
-
                         val array = JSONArray(json)
+                        datamuseWorked = true
 
                         for (i in 0 until array.length()) {
                             val obj = array.optJSONObject(i) ?: continue
                             val word = obj.optString("word", "").trim()
+                            val normalized = word.lowercase(Locale.ROOT)
 
                             if (
                                 word.matches(Regex("[A-Za-z][A-Za-z'-]{2,24}")) &&
-                                word.lowercase(Locale.ROOT) !in existing &&
-                                word.lowercase(Locale.ROOT) !in blockedVocabulary
+                                normalized !in existing &&
+                                normalized !in blockedVocabulary
                             ) {
                                 val tags = obj.optJSONArray("tags")
                                 var freq = 0.0
@@ -244,7 +251,6 @@ object OnlineWordSource {
                                 if (tags != null) {
                                     for (j in 0 until tags.length()) {
                                         val tag = tags.optString(j)
-
                                         if (tag.startsWith("f:")) {
                                             freq = tag.substringAfter(":")
                                                 .toDoubleOrNull() ?: 0.0
@@ -252,7 +258,7 @@ object OnlineWordSource {
                                     }
                                 }
 
-                                candidates[word] = when {
+                                candidates[normalized] = when {
                                     freq >= 100 -> "A1"
                                     freq >= 30 -> "A2"
                                     freq >= 10 -> "B1"
@@ -262,7 +268,6 @@ object OnlineWordSource {
                                 }
                             }
                         }
-
                     } catch (e: Exception) {
                         report("Datamuse", e)
                     }
@@ -276,19 +281,16 @@ object OnlineWordSource {
                 var dictionaryWorked = false
                 var translationWorked = false
 
-                for ((candidate, estimatedLevel) in candidates.entries.shuffled()
-                    .map { it.key to it.value }
-                ) {
+                for ((candidate, estimatedLevel) in candidates.entries.shuffled()) {
                     if (added >= 25) break
 
                     if (
-                        candidate.lowercase(Locale.ROOT) in existing ||
+                        candidate in existing ||
                         estimatedLevel == "Diğer"
                     ) continue
 
                     try {
                         val encoded = URLEncoder.encode(candidate, "UTF-8")
-
                         val dictionary = JSONArray(
                             request(
                                 "https://api.dictionaryapi.dev/api/v2/entries/en/$encoded"
@@ -296,13 +298,9 @@ object OnlineWordSource {
                         )
 
                         dictionaryWorked = true
-
-                        if (dictionary.length() == 0) continue
-
                         val first = dictionary.optJSONObject(0) ?: continue
                         val meanings = first.optJSONArray("meanings") ?: continue
                         val definition = findDefinition(meanings) ?: continue
-
                         val translated = translate(app, candidate, definition)
 
                         if (translated.isNotBlank()) {
@@ -315,13 +313,13 @@ object OnlineWordSource {
                         }
 
                         val item = VocabWord(
-                            id = "online_" + candidate.lowercase(Locale.ROOT)
+                            id = "online_" + candidate
                                 .replace(Regex("[^a-z0-9]+"), "_"),
-                            word = candidate.lowercase(Locale.ROOT),
+                            word = candidate,
                             meaning = translated,
                             level = WordLevels.levelFor(candidate)
                                 .takeUnless { it == "Diğer" } ?: estimatedLevel,
-                            example = "I learned the word “${candidate.lowercase(Locale.ROOT)}” in English class."
+                            example = "I learned the word “$candidate” in English class."
                         )
 
                         if (WordStore.addOnlineWord(app, item)) {
@@ -350,6 +348,8 @@ object OnlineWordSource {
                         else ->
                             "Yeni kelime eklenemedi. Aday kelimeler kontrol edilmeli."
                     }
+                } else {
+                    lastError = "Hata yok."
                 }
 
             } catch (e: Exception) {
@@ -389,9 +389,7 @@ object OnlineWordSource {
         word: String,
         definition: String
     ): String {
-
         val app = context.applicationContext
-
         val cache = app.getSharedPreferences(
             "wordwake_translation_cache",
             Context.MODE_PRIVATE
@@ -401,7 +399,6 @@ object OnlineWordSource {
         val cacheKey = normalizedWord
         val legacyCacheKey = normalizedWord + "_" + definition.hashCode()
 
-        // Önce yeni kelime bazlı önbelleğe bak.
         val savedTranslation = cache.getString(cacheKey, null)
             ?: cache.getString(legacyCacheKey, null)
 
@@ -411,7 +408,6 @@ object OnlineWordSource {
         }
 
         synchronized(translationLock) {
-
             val cachedAgain = cache.getString(cacheKey, null)
                 ?: cache.getString(legacyCacheKey, null)
 
@@ -420,9 +416,7 @@ object OnlineWordSource {
                 return cachedAgain
             }
 
-            if (isTranslationCoolingDown()) {
-                return ""
-            }
+            if (isTranslationCoolingDown()) return ""
 
             val waitTime = 1500L -
                 (System.currentTimeMillis() - lastTranslationRequestAt)
@@ -436,10 +430,7 @@ object OnlineWordSource {
                 }
             }
 
-            if (isTranslationCoolingDown()) {
-                return ""
-            }
-
+            if (isTranslationCoolingDown()) return ""
             lastTranslationRequestAt = System.currentTimeMillis()
 
             try {
@@ -450,7 +441,7 @@ object OnlineWordSource {
 
                 val json = JSONObject(
                     request(
-                        "https://api.mymemory.translated.net/get?q=$text&langpair=en|tr"
+                        "https://api.mymemory.translated.net/get?q=$text&langpair=en%7Ctr"
                     )
                 )
 
@@ -462,21 +453,16 @@ object OnlineWordSource {
                     translated.isNotBlank() &&
                     !translated.equals("$word: $definition", true)
                 ) {
-                    cache.edit()
-                        .putString(cacheKey, translated)
-                        .apply()
-
+                    cache.edit().putString(cacheKey, translated).apply()
                     return translated
                 }
 
                 return ""
 
             } catch (e: Exception) {
-
                 if (e.message?.contains("HTTP 429") == true) {
                     translationCooldownUntil =
                         System.currentTimeMillis() + 5 * 60 * 1000L
-
                     report("MyMemory", e)
                     return ""
                 }
@@ -506,7 +492,6 @@ object OnlineWordSource {
             connection.inputStream.bufferedReader(Charsets.UTF_8).use {
                 it.readText()
             }
-
         } finally {
             connection.disconnect()
         }
