@@ -1,3 +1,4 @@
+
 package com.wordwake.app
 
 import android.Manifest
@@ -132,10 +133,8 @@ class MainActivity : Activity() {
     }
 
     private fun setupHome() {
-
         findViewById<Button>(R.id.nextWordButton)
             .setOnClickListener {
-
                 WordStore.nextWord(this)
 
                 OnlineWordSource.replenish(this) {
@@ -151,7 +150,6 @@ class MainActivity : Activity() {
 
         findViewById<Button>(R.id.pronounceButton)
             .setOnClickListener {
-
                 val word = WordStore.currentWord(this)
 
                 if (word != null && ttsReady) {
@@ -180,9 +178,7 @@ class MainActivity : Activity() {
         )
 
         levelButtons.forEach { (id, level) ->
-
             findViewById<Button>(id).setOnClickListener {
-
                 WordStore.setSelectedLevel(this, level)
                 WordStore.nextWord(this, level)
 
@@ -192,7 +188,6 @@ class MainActivity : Activity() {
         }
 
         trackingSwitch.setOnCheckedChangeListener { _, enabled ->
-
             WordStore.setTrackingEnabled(this, enabled)
 
             if (enabled) {
@@ -212,7 +207,6 @@ class MainActivity : Activity() {
     }
 
     private fun setupTranslator() {
-
         val fromSpinner =
             findViewById<Spinner>(R.id.sourceLanguage)
 
@@ -237,7 +231,6 @@ class MainActivity : Activity() {
 
         findViewById<Button>(R.id.swapLanguages)
             .setOnClickListener {
-
                 val old = fromSpinner.selectedItemPosition
 
                 fromSpinner.setSelection(
@@ -249,7 +242,6 @@ class MainActivity : Activity() {
 
         findViewById<Button>(R.id.translateButton)
             .setOnClickListener {
-
                 val input = findViewById<EditText>(
                     R.id.translationInput
                 ).text.toString().trim()
@@ -285,7 +277,6 @@ class MainActivity : Activity() {
                     from.code,
                     to.code
                 ) { result ->
-
                     button.isEnabled = true
 
                     output.text = result.getOrElse {
@@ -298,11 +289,10 @@ class MainActivity : Activity() {
     }
 
     private fun startQuiz() {
-
         quizWords = WordStore.allWords(this)
             .filter {
                 it.word.isNotBlank() &&
-                it.meaning.isNotBlank()
+                    it.meaning.isNotBlank()
             }
             .shuffled()
             .take(10)
@@ -322,11 +312,9 @@ class MainActivity : Activity() {
     }
 
     private fun renderQuizQuestion() {
-
         quizContent.removeAllViews()
 
         if (quizIndex >= quizWords.size) {
-
             quizProgress.text =
                 "Quiz tamamlandı • $quizScore / ${quizWords.size} doğru"
 
@@ -354,27 +342,22 @@ class MainActivity : Activity() {
             "SORU ${quizIndex + 1} / ${quizWords.size}     •     PUAN $quizScore"
 
         val prompt = when (currentQuizMode) {
-
             0 -> "“${word.word}” kelimesinin Türkçe anlamı nedir?"
-
             1 -> "“${word.meaning}” anlamına gelen İngilizce kelime hangisi?"
-
             2 -> "Boşluğu tamamla: ${
                 word.example.ifBlank {
                     "I learned the word ${word.word}."
                 }.replace(word.word, "_____", ignoreCase = true)
             }"
-
             else -> "“${word.word}” kelimesini doğru kullanan cümleyi seç."
         }
 
         addQuizText(prompt, 20f, true)
 
         if (currentQuizMode == 2) {
-
             val answerInput = EditText(this).apply {
                 hint = "İngilizce kelimeyi yaz…"
-                singleLine = true
+                setSingleLine(true)
                 textSize = 16f
 
                 setPadding(
@@ -392,7 +375,6 @@ class MainActivity : Activity() {
             quizContent.addView(answerInput)
 
             addQuizButton("Cevabı kontrol et") {
-
                 if (quizAnswered) {
                     return@addQuizButton
                 }
@@ -415,11 +397,8 @@ class MainActivity : Activity() {
         }
 
         val options = when (currentQuizMode) {
-
             0 -> buildOptions(word) { it.meaning }
-
             1 -> buildOptions(word) { it.word }
-
             else -> buildOptions(word) {
                 it.example.ifBlank {
                     "I learned the word ${it.word}."
@@ -428,9 +407,7 @@ class MainActivity : Activity() {
         }
 
         options.forEach { option ->
-
             addQuizButton(option) {
-
                 if (quizAnswered) {
                     return@addQuizButton
                 }
@@ -438,11 +415,8 @@ class MainActivity : Activity() {
                 quizAnswered = true
 
                 val correct = when (currentQuizMode) {
-
                     0 -> option == word.meaning
-
                     1 -> option == word.word
-
                     else -> option ==
                         word.example.ifBlank {
                             "I learned the word ${word.word}."
@@ -458,15 +432,11 @@ class MainActivity : Activity() {
         correct: Boolean,
         word: VocabWord
     ) {
-
         if (correct) quizScore++
 
         val answer = when (currentQuizMode) {
-
             0 -> word.meaning
-
             1, 2 -> word.word
-
             else -> word.example.ifBlank {
                 "I learned the word ${word.word}."
             }
@@ -494,7 +464,6 @@ class MainActivity : Activity() {
         correctWord: VocabWord,
         value: (VocabWord) -> String
     ): List<String> {
-
         val correct = value(correctWord)
 
         val distractors = quizWords
@@ -517,10 +486,8 @@ class MainActivity : Activity() {
         size: Float = 16f,
         bold: Boolean = false
     ) {
-
         quizContent.addView(
             TextView(this).apply {
-
                 this.text = text
                 textSize = size
 
@@ -544,10 +511,8 @@ class MainActivity : Activity() {
         text: String,
         action: () -> Unit
     ) {
-
         quizContent.addView(
             Button(this).apply {
-
                 this.text = text
                 isAllCaps = false
 
@@ -559,20 +524,16 @@ class MainActivity : Activity() {
     }
 
     private fun renderScreen() {
-
         val word = WordStore.ensureCurrentWord(this)
 
         if (word == null) {
-
             currentWordView.text = "Well done!"
             currentMeaningView.text =
                 "Bu seviyede kelime bulunamadı."
 
             currentLevelView.text =
                 WordStore.selectedLevel(this)
-
         } else {
-
             currentWordView.text = word.word
             currentMeaningView.text = word.meaning
 
@@ -598,14 +559,11 @@ class MainActivity : Activity() {
 
             OnlineWordSource.details(this, word) {
                     example, ipa, meaning ->
-
                 runOnUiThread {
-
                     if (
                         !isFinishing &&
                         WordStore.currentWord(this)?.id == word.id
                     ) {
-
                         if (meaning.isNotBlank()) {
                             currentMeaningView.text = meaning
                         }
@@ -632,9 +590,9 @@ class MainActivity : Activity() {
 
         progressView.text =
             "Gösterilen: ${WordStore.seenCount(this)}  •  " +
-            "Toplam kelime: ${all.size}\n" +
-            "Seçili seviye: ${WordStore.selectedLevel(this)}  •  " +
-            "Kalan: ${WordStore.remainingCount(this)}"
+                "Toplam kelime: ${all.size}\n" +
+                "Seçili seviye: ${WordStore.selectedLevel(this)}  •  " +
+                "Kalan: ${WordStore.remainingCount(this)}"
 
         val history = WordStore.history(this)
 
@@ -644,7 +602,6 @@ class MainActivity : Activity() {
             if (history.isEmpty()) View.VISIBLE else View.GONE
 
         history.forEach { (past, timestamp) ->
-
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
 
@@ -714,7 +671,6 @@ class MainActivity : Activity() {
     }
 
     private fun showSection(section: LinearLayout) {
-
         homeSection.visibility =
             if (section == homeSection) View.VISIBLE else View.GONE
 
@@ -726,7 +682,6 @@ class MainActivity : Activity() {
     }
 
     private fun applyTheme() {
-
         val pageColor =
             if (darkTheme) 0xFF171625.toInt()
             else 0xFFF5F6FC.toInt()
@@ -781,7 +736,6 @@ class MainActivity : Activity() {
             R.id.quizProgress,
             R.id.trackingPanel
         ).forEach { id ->
-
             findViewById<View>(id).setBackgroundColor(
                 if (darkTheme)
                     0xFF29273B.toInt()
@@ -814,7 +768,6 @@ class MainActivity : Activity() {
         view: View,
         color: Int
     ) {
-
         if (
             view is TextView &&
             view.id != R.id.currentWord &&
@@ -827,7 +780,6 @@ class MainActivity : Activity() {
         }
 
         if (view is android.view.ViewGroup) {
-
             for (index in 0 until view.childCount) {
                 styleTextViews(view.getChildAt(index), color)
             }
@@ -835,7 +787,6 @@ class MainActivity : Activity() {
     }
 
     private fun enableTracking() {
-
         if (
             Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(
@@ -844,7 +795,6 @@ class MainActivity : Activity() {
             !WordStore.hasAskedNotificationPermission(this) &&
             !permissionRequestInProgress
         ) {
-
             WordStore.setAskedNotificationPermission(this)
             permissionRequestInProgress = true
 
@@ -857,7 +807,6 @@ class MainActivity : Activity() {
         }
 
         try {
-
             val serviceIntent =
                 Intent(this, ScreenWakeService::class.java)
 
@@ -866,9 +815,7 @@ class MainActivity : Activity() {
             } else {
                 startService(serviceIntent)
             }
-
         } catch (_: Exception) {
-
             trackingSwitch.isChecked = false
 
             WordStore.setTrackingEnabled(this, false)
@@ -887,7 +834,6 @@ class MainActivity : Activity() {
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
-
         super.onRequestPermissionsResult(
             requestCode,
             permissions,
